@@ -105,3 +105,13 @@ These come later, once the basic (Steps 1–3) tests are solid.
     visible in the uploaded Playwright/Allure reports.)
 16. Next: further exploratory bug-hunting, or decide if a nightly "real LLM"
     eval run should be added separately from the PR/CI mock-mode run.
+17. ~~Phase 7 follow-up: fix CI `a11y` project "No tests found"~~ (done — the
+    `tests/a11y/` directory referenced by `playwright.config.ts` did not
+    exist yet, so `npx playwright test --project=a11y` failed CI with exit
+    code 1 even though no accessibility defect existed. Added
+    `tests/a11y/accessibility.spec.ts` covering: an axe-core WCAG 2.0/2.1
+    A/AA scan of the initial chat page, an axe-core scan after sending a
+    message (dynamic content), keyboard-only message composition/sending,
+    and keyboard-only activation of the "new chat" control, using the
+    existing `@axe-core/playwright` dependency and the `ChatPage` page
+    object.)
