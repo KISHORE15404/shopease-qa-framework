@@ -25,6 +25,8 @@ jobs:
   # ---------------------------------------------------------------------
   functional-tests:
     runs-on: ubuntu-latest
+    env:
+      EXPECTED_RATE_LIMIT_PER_MINUTE: "1000"
     steps:
       - name: Checkout qa-framework repo
         uses: actions/checkout@v4
