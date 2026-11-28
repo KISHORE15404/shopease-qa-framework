@@ -7,10 +7,6 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
-defaults:
-  run:
-    working-directory: shopease-qa-framework
-
 env:
   BASE_URL: http://localhost:8000
   LLM_PROVIDER: mock
@@ -68,25 +64,32 @@ jobs:
           cache-dependency-path: shopease-qa-framework/package-lock.json
 
       - name: Install dependencies
+        working-directory: shopease-qa-framework
         run: npm ci
 
       - name: Install Playwright browsers
+        working-directory: shopease-qa-framework
         run: npx playwright install --with-deps
 
       - name: Run API tests
+        working-directory: shopease-qa-framework
         run: npm run test:api
 
       - name: Run UI tests
+        working-directory: shopease-qa-framework
         run: npm run test:ui
 
       - name: Run AI evaluation suite
+        working-directory: shopease-qa-framework
         run: npx playwright test --project=ai-eval
 
       - name: Run accessibility tests
+        working-directory: shopease-qa-framework
         run: npx playwright test --project=a11y
 
       - name: Generate Allure report
         if: always()
+        working-directory: shopease-qa-framework
         run: npm run allure:generate
 
       - name: Upload Playwright HTML report
@@ -160,12 +163,15 @@ jobs:
           cache-dependency-path: shopease-qa-framework/package-lock.json
 
       - name: Install dependencies
+        working-directory: shopease-qa-framework
         run: npm ci
 
       - name: Install Playwright browsers (chromium only)
+        working-directory: shopease-qa-framework
         run: npx playwright install --with-deps chromium
 
       - name: Run rate-limit test
+        working-directory: shopease-qa-framework
         run: npm run test:api:rate-limit
 
       - name: Dump app logs on failure
