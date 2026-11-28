@@ -11,6 +11,17 @@ test.describe('Core chat flow', () => {
     const chat = new ChatPage(page);
     await chat.goto();
 
+    // In mock mode the backend can answer faster than Playwright's first
+    // visibility poll, making the transient loading-indicator state a race
+    // (observed as flaky/failing in CI). Delay the /chat response slightly,
+    // only for this test, so the loading state is reliably observable. This
+    // does not change app behavior — it only slows down when the test
+    // harness lets the already-sent response reach the page.
+    await page.route('**/chat', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await route.continue();
+    });
+
     await chat.typeOnly('What is the return window?');
     const submit = chat.sendButton.click();
     // Loading indicator should appear while the request is in flight.
