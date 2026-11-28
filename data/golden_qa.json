@@ -1,0 +1,16 @@
+[
+  {
+    "id": "gqa-001",
+    "question": "How do I reset my password?",
+    "expectedKeywords": ["password", "reset", "email"],
+    "expectedSourceDoc": "password_reset.md",
+    "category": "account"
+  },
+  {
+    "id": "gqa-002",
+    "question": "What is your return policy?",
+    "expectedKeywords": ["return", "days"],
+    "expectedSourceDoc": "returns.md",
+    "category": "returns"
+  }
+]
