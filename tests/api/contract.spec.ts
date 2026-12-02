@@ -1,11 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { ApiClient } from '../../utils/apiClient';
 
-/**
- * @regression
- * Contract tests: verify response shape, required fields, and status codes
- * for the core API surface on a clean baseline (mock LLM, BUG_FLAGS empty).
- */
+// @regression
+// checks response shape / required fields / status codes for the core API surface
+// (clean baseline, mock LLM, BUG_FLAGS empty)
 test.describe('API contract @regression', () => {
   test('POST /chat returns required fields', async ({ request, baseURL }) => {
     const api = new ApiClient(request, baseURL!);

@@ -2,11 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { ApiClient } from '../../utils/apiClient';
 
-/**
- * @regression
- * Feedback is write-once per message: a second submission for the same
- * message_id must return 409 Conflict, not silently overwrite (per test-plan.md).
- */
+// @regression - feedback is write-once per message, second submit for same message_id -> 409
 test.describe('Feedback @regression', () => {
   test('submitting feedback on a real assistant message returns 201', async ({ request, baseURL }) => {
     const api = new ApiClient(request, baseURL!);

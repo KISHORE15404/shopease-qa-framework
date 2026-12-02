@@ -15,8 +15,14 @@
     "test:api:regression": "playwright test --project=api --workers=1 --grep @regression",
     "test:api:security": "playwright test --project=api --workers=1 --grep @security",
     "test:api:rate-limit": "playwright test tests/api/rate-limit.spec.ts --project=api --workers=1",
+    "test:api:slow-retrieval": "playwright test tests/api/latency.spec.ts --project=api --workers=1",
     "allure:generate": "allure generate allure-results --clean -o allure-report",
-    "allure:open": "allure open allure-report"
+    "allure:open": "allure open allure-report",
+    "perf:smoke": "k6 run perf/smoke.js",
+    "perf:load": "k6 run perf/load.js",
+    "perf:stress": "k6 run perf/stress.js",
+    "perf:spike": "k6 run perf/spike.js",
+    "perf:soak": "k6 run perf/soak.js"
   },
   "keywords": [],
   "author": "",

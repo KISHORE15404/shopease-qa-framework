@@ -6,3 +6,5 @@ allure-results/
 allure-report/
 blob-report/
 *.log
+perf/results/
+docs/perf-results/*.png

@@ -1,11 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ChatPage } from '../../pages/ChatPage';
 
-/**
- * @regression
- * Composer input rules: Enter sends, Shift+Enter newlines, disabled states,
- * and the character counter.
- */
+// @regression - composer rules: Enter sends, Shift+Enter newlines, disabled states, char counter
 test.describe('Input rules', () => {
   test('Send is disabled for empty input and enabled once text is typed', async ({ page }) => {
     const chat = new ChatPage(page);

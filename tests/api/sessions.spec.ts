@@ -2,10 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { ApiClient } from '../../utils/apiClient';
 
-/**
- * @regression
- * Session lifecycle: creation, history accumulation, and deletion.
- */
+// @regression - session creation, history accumulation, deletion
 test.describe('Session lifecycle @regression', () => {
   test('a new session records both the user and assistant message in history', async ({ request, baseURL }) => {
     const api = new ApiClient(request, baseURL!);

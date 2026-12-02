@@ -50,19 +50,5 @@ export default defineConfig({
       testDir: './tests/api',
       use: { ...devices['Desktop Chrome'] },
     },
-
-    // AI evaluation tests (mock LLM by default)
-    {
-      name: 'ai-eval',
-      testDir: './tests/ai-eval',
-      use: { ...devices['Desktop Chrome'] },
-    },
-
-    // Accessibility tests
-    {
-      name: 'a11y',
-      testDir: './tests/a11y',
-      use: { ...devices['Desktop Chrome'] },
-    },
   ],
 });

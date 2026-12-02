@@ -1,11 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { ApiClient } from '../../utils/apiClient';
 
-/**
- * @security
- * PII masking: user messages are masked (email/phone/card) before being
- * written to the database, regardless of whether the assistant refuses.
- */
+// @security
+// user messages should get email/phone/card masked before they hit the db,
+// refused or not
 test.describe('Privacy / PII masking @security', () => {
   test('an email address in the message is masked in stored history', async ({ request, baseURL }) => {
     const api = new ApiClient(request, baseURL!);

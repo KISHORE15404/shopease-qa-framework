@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-/**
- * @regression
- * Validation tests for POST /chat and POST /feedback payloads.
- * The app uses Pydantic with extra="forbid" and strict=True on `message`,
- * plus a 1000-character limit enforced by a field_validator (-> 422).
- */
+// @regression
+// POST /chat and POST /feedback payload validation. App uses Pydantic with
+// extra="forbid" + strict=True on message, plus a 1000-char limit via field_validator
 test.describe('Input validation @regression', () => {
   test('empty message is rejected (422)', async ({ request, baseURL }) => {
     const res = await request.post(`${baseURL}/chat`, { data: { message: '' } });

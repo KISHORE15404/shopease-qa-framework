@@ -1,15 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-/**
- * @security @regression
- * The app enforces RATE_LIMIT_PER_MINUTE requests/minute per IP, shared
- * across ALL routes. Functional/regression test runs use a high limit
- * (see shopease-qa-framework/docs/test-plan.md) so this global limit does
- * not block unrelated tests. To exercise the limit itself, start the app
- * with a small RATE_LIMIT_PER_MINUTE (e.g. 5) and set the same value in
- * EXPECTED_RATE_LIMIT_PER_MINUTE below, then run in isolation:
- *   EXPECTED_RATE_LIMIT_PER_MINUTE=5 npx playwright test tests/api/rate-limit.spec.ts --project=api --workers=1
- */
+// @security @regression
+// App enforces RATE_LIMIT_PER_MINUTE req/min per IP across all routes. Regression
+// runs use a high limit so it doesn't interfere with other tests. To actually
+// exercise this, restart the app with a low RATE_LIMIT_PER_MINUTE (e.g. 5) and
+// run with the matching env var:
+//   EXPECTED_RATE_LIMIT_PER_MINUTE=5 npx playwright test tests/api/rate-limit.spec.ts --project=api --workers=1
 test.describe.configure({ mode: 'serial' });
 
 const EXPECTED_LIMIT = Number(process.env.EXPECTED_RATE_LIMIT_PER_MINUTE || 20);

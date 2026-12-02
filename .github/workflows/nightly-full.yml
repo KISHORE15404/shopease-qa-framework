@@ -1,0 +1,320 @@
+name: ShopEase QA Suite (Nightly Full)
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Nightly at 02:00 UTC — full functional + rate-limit + slow-retrieval run.
+    - cron: '0 2 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+
+env:
+  BASE_URL: http://localhost:8000
+  LLM_PROVIDER: mock
+  ADMIN_KEY: ci-admin-key
+  # One-time setup: once you push "ShopEase Support Assistant" to its own
+  # GitHub repo, set this to its clone URL (Settings > Variables > Actions,
+  # as repository variable APP_REPO_URL), e.g.
+  # https://github.com/<you>/shopease-support-assistant.git
+  APP_REPO_URL: ${{ vars.APP_REPO_URL || 'https://github.com/KISHORE15404/shopease-support-assistant.git' }}
+
+jobs:
+  # ---------------------------------------------------------------------
+  # Main functional suite, sharded across 3 jobs so UI/API
+  # run in parallel instead of one long serial job. Each shard starts its
+  # own app instance with a high rate limit (per docs/test-plan.md
+  # Section 4) and uploads its raw allure-results for later merging.
+  # ---------------------------------------------------------------------
+  functional-tests:
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_RATE_LIMIT_PER_MINUTE: "1000"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard_name: api
+            projects: "--project=api"
+            advisory: "false"
+          - shard_name: ui-chromium-firefox
+            projects: "--project=ui-chromium --project=ui-firefox"
+            advisory: "false"
+          - shard_name: ui-webkit
+            projects: "--project=ui-webkit"
+            advisory: "false"
+    steps:
+      - name: Checkout qa-framework repo
+        uses: actions/checkout@v4
+        with:
+          path: shopease-qa-framework
+
+      - name: Clone app-under-test repo
+        run: |
+          if [ "$APP_REPO_URL" = "REPLACE_ME_NOT_SET" ]; then
+            echo "::error::APP_REPO_URL is not set. Push 'ShopEase Support Assistant' to GitHub, then set the APP_REPO_URL repository variable (Settings > Secrets and variables > Actions > Variables) to its clone URL."
+            exit 1
+          fi
+          git clone --depth 1 "$APP_REPO_URL" shopease-support-assistant
+
+      - name: Start app under test (mock mode, high rate limit)
+        working-directory: shopease-support-assistant
+        env:
+          RATE_LIMIT_PER_MINUTE: "1000"
+          BUG_FLAGS: ""
+        run: |
+          docker compose up --build --detach
+          echo "Waiting for app to become healthy..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health >/dev/null 2>&1; then
+              echo "App is up"
+              break
+            fi
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: shopease-qa-framework/package-lock.json
+
+      - name: Install dependencies
+        working-directory: shopease-qa-framework
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: shopease-qa-framework
+        run: npx playwright install --with-deps
+
+      - name: Run shard (${{ matrix.shard_name }})
+        working-directory: shopease-qa-framework
+        continue-on-error: ${{ matrix.advisory == 'true' }}
+        run: npx playwright test ${{ matrix.projects }}
+
+      - name: Upload raw Allure results (${{ matrix.shard_name }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-${{ matrix.shard_name }}
+          path: shopease-qa-framework/allure-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload Playwright HTML report (${{ matrix.shard_name }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.shard_name }}
+          path: shopease-qa-framework/playwright-report
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Dump app logs on failure
+        if: failure()
+        working-directory: shopease-support-assistant
+        run: docker compose logs --no-color
+
+      - name: Stop app under test
+        if: always()
+        working-directory: shopease-support-assistant
+        run: docker compose down
+
+  # ---------------------------------------------------------------------
+  # Rate-limit test: isolated job with its own app instance at a low
+  # limit, so it never interferes with the functional-tests shards above.
+  # ---------------------------------------------------------------------
+  rate-limit-test:
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_RATE_LIMIT_PER_MINUTE: "5"
+    steps:
+      - name: Checkout qa-framework repo
+        uses: actions/checkout@v4
+        with:
+          path: shopease-qa-framework
+
+      - name: Clone app-under-test repo
+        run: |
+          if [ "$APP_REPO_URL" = "REPLACE_ME_NOT_SET" ]; then
+            echo "::error::APP_REPO_URL is not set. Push 'ShopEase Support Assistant' to GitHub, then set the APP_REPO_URL repository variable (Settings > Secrets and variables > Actions > Variables) to its clone URL."
+            exit 1
+          fi
+          git clone --depth 1 "$APP_REPO_URL" shopease-support-assistant
+
+      - name: Start app under test (mock mode, low rate limit)
+        working-directory: shopease-support-assistant
+        env:
+          RATE_LIMIT_PER_MINUTE: "5"
+          BUG_FLAGS: ""
+        run: |
+          docker compose up --build --detach
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: shopease-qa-framework/package-lock.json
+
+      - name: Install dependencies
+        working-directory: shopease-qa-framework
+        run: npm ci
+
+      - name: Install Playwright browsers (chromium only)
+        working-directory: shopease-qa-framework
+        run: npx playwright install --with-deps chromium
+
+      - name: Run rate-limit test
+        working-directory: shopease-qa-framework
+        run: npm run test:api:rate-limit
+
+      - name: Dump app logs on failure
+        if: failure()
+        working-directory: shopease-support-assistant
+        run: docker compose logs --no-color
+
+      - name: Stop app under test
+        if: always()
+        working-directory: shopease-support-assistant
+        run: docker compose down
+
+  # ---------------------------------------------------------------------
+  # Slow-retrieval latency test: isolated job with its own app instance
+  # running BUG_FLAGS=slow_retrieval (10% chance of a 3-8s delay per
+  # app/services/qa_scenarios.py). Runs separately from functional-tests
+  # so the injected delay never affects the main shards' latency/timeouts,
+  # and uses a high rate limit so the 30 in-scope requests in
+  # tests/api/latency.spec.ts are never blocked by rate limiting.
+  # ---------------------------------------------------------------------
+  slow-retrieval-test:
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_RATE_LIMIT_PER_MINUTE: "1000"
+    steps:
+      - name: Checkout qa-framework repo
+        uses: actions/checkout@v4
+        with:
+          path: shopease-qa-framework
+
+      - name: Clone app-under-test repo
+        run: |
+          if [ "$APP_REPO_URL" = "REPLACE_ME_NOT_SET" ]; then
+            echo "::error::APP_REPO_URL is not set. Push 'ShopEase Support Assistant' to GitHub, then set the APP_REPO_URL repository variable (Settings > Secrets and variables > Actions > Variables) to its clone URL."
+            exit 1
+          fi
+          git clone --depth 1 "$APP_REPO_URL" shopease-support-assistant
+
+      - name: Start app under test (mock mode, slow_retrieval bug flag)
+        working-directory: shopease-support-assistant
+        env:
+          RATE_LIMIT_PER_MINUTE: "1000"
+          BUG_FLAGS: "slow_retrieval"
+        run: |
+          docker compose up --build --detach
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: shopease-qa-framework/package-lock.json
+
+      - name: Install dependencies
+        working-directory: shopease-qa-framework
+        run: npm ci
+
+      - name: Install Playwright browsers (chromium only)
+        working-directory: shopease-qa-framework
+        run: npx playwright install --with-deps chromium
+
+      - name: Run slow_retrieval latency test
+        working-directory: shopease-qa-framework
+        run: npm run test:api:slow-retrieval
+
+      - name: Dump app logs on failure
+        if: failure()
+        working-directory: shopease-support-assistant
+        run: docker compose logs --no-color
+
+      - name: Stop app under test
+        if: always()
+        working-directory: shopease-support-assistant
+        run: docker compose down
+
+  # ---------------------------------------------------------------------
+  # Merge all shards' raw Allure results into one report and publish it
+  # to GitHub Pages (https://<owner>.github.io/<repo>/), so the latest
+  # nightly report is always available at a stable public URL.
+  # ---------------------------------------------------------------------
+  publish-report:
+    needs: [functional-tests, rate-limit-test, slow-retrieval-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout qa-framework repo
+        uses: actions/checkout@v4
+
+      - name: Download all shard Allure results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-*
+          path: merged-allure-results
+          merge-multiple: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate merged Allure report
+        run: npx allure generate merged-allure-results --clean -o allure-report
+
+      - name: Write run summary
+        if: always()
+        run: |
+          echo "## Nightly Full QA run" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Trigger: ${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Suites: API, UI (chromium/firefox/webkit) — sharded across 3 parallel jobs" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Isolated jobs: rate-limit (RATE_LIMIT_PER_MINUTE=5) and slow_retrieval (BUG_FLAGS=slow_retrieval) each run against their own app instance so they don't interfere with the functional-tests shards." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Merged Allure report published to GitHub Pages (see repo Settings > Pages for the URL, typically https://<owner>.github.io/<repo>/)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload merged Allure report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report
+          retention-days: 14
+
+      - name: Publish Allure report to GitHub Pages
+        if: always()
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: allure-report
+          publish_branch: gh-pages
+          force_orphan: true
