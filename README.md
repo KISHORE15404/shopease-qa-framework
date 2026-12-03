@@ -59,3 +59,5 @@ Update: the app repo is now live at
 https://github.com/KISHORE15404/shopease-support-assistant, and the workflow
 default already points to it — no repository variable needs to be set unless
 you rename or move the app repo later.
+
+<!-- ci-verify: pr-smoke workflow validation -->
